@@ -1,0 +1,39 @@
+{
+  "name": "drone-operations-coordinator-complete",
+  "version": "1.0.0",
+  "description": "Complete AI-powered drone fleet management system with Google Sheets integration",
+  "main": "index.js",
+  "scripts": {
+    "start": "echo 'Choose: npm run start:frontend OR npm run start:backend'",
+    "start:frontend": "cd frontend && npx serve .",
+    "start:backend": "cd backend && npm start",
+    "dev:backend": "cd backend && npm run dev",
+    "test": "cd backend && npm test",
+    "install:all": "cd backend && npm install",
+    "deploy:frontend": "cd frontend && npx vercel",
+    "deploy:backend": "cd backend && npx vercel"
+  },
+  "keywords": [
+    "drone",
+    "operations",
+    "ai",
+    "coordinator",
+    "fleet-management",
+    "google-sheets",
+    "skylark-drones"
+  ],
+  "author": "Skylark Drones Assignment",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yourusername/drone-coordinator.git"
+  },
+  "bugs": {
+    "url": "https://github.com/yourusername/drone-coordinator/issues"
+  },
+  "homepage": "https://github.com/yourusername/drone-coordinator#readme",
+  "engines": {
+    "node": ">=16.0.0",
+    "npm": ">=7.0.0"
+  }
+}

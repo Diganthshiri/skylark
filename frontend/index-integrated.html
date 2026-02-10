@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Skylark Drones - Operations Coordinator AI (Google Sheets Integrated)</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        /* Copy all styles from original index.html */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; padding: 20px; }
+        .container { max-width: 1400px; margin: 0 auto; }
+        .header { background: white; border-radius: 12px; padding: 24px; margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .header h1 { color: #667eea; font-size: 28px; margin-bottom: 8px; }
+        .header p { color: #666; font-size: 14px; }
+        .sync-status { display: inline-block; padding: 4px 12px; border-radius: 12px; font-size: 12px; font-weight: 600; margin-left: 12px; }
+        .sync-status.connected { background: #c6f6d5; color: #22543d; }
+        .sync-status.disconnected { background: #fed7d7; color: #742a2a; }
+        .sync-status.loading { background: #bee3f8; color: #2c5282; }
+        .main-grid { display: grid; grid-template-columns: 350px 1fr; gap: 20px; }
+        .stats-panel { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .stats-panel h2 { font-size: 18px; margin-bottom: 16px; color: #333; }
+        .stat-card { background: #f7fafc; border-radius: 8px; padding: 16px; margin-bottom: 12px; border-left: 4px solid #667eea; }
+        .stat-card h3 { font-size: 14px; color: #666; margin-bottom: 8px; }
+        .stat-card .value { font-size: 32px; font-weight: bold; color: #333; }
+        .chat-container { background: white; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); display: flex; flex-direction: column; height: calc(100vh - 200px); }
+        .chat-header { padding: 20px; border-bottom: 2px solid #f0f0f0; }
+        .chat-header h2 { font-size: 20px; color: #333; margin-bottom: 4px; }
+        .chat-header p { font-size: 13px; color: #999; }
+        .messages { flex: 1; overflow-y: auto; padding: 20px; background: #fafafa; }
+        .message { margin-bottom: 16px; display: flex; gap: 12px; }
+        .message.user { flex-direction: row-reverse; }
+        .message-avatar { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-weight: bold; font-size: 14px; }
+        .message.ai .message-avatar { background: #667eea; color: white; }
+        .message.user .message-avatar { background: #48bb78; color: white; }
+        .message-content { max-width: 70%; background: white; padding: 12px 16px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .message.user .message-content { background: #48bb78; color: white; }
+        .message-content p { margin-bottom: 8px; line-height: 1.5; }
+        .message-content p:last-child { margin-bottom: 0; }
+        .conflict-alert { background: #fff5f5; border-left: 4px solid #f56565; padding: 12px; margin: 8px 0; border-radius: 4px; }
+        .conflict-alert.warning { background: #fffaf0; border-color: #ed8936; }
+        .data-table { width: 100%; margin: 12px 0; border-collapse: collapse; font-size: 13px; }
+        .data-table th { background: #f7fafc; padding: 8px; text-align: left; border-bottom: 2px solid #e2e8f0; font-weight: 600; }
+        .data-table td { padding: 8px; border-bottom: 1px solid #e2e8f0; }
+        .badge { display: inline-block; padding: 4px 8px; border-radius: 12px; font-size: 11px; font-weight: 600; margin-right: 4px; }
+        .badge.available { background: #c6f6d5; color: #22543d; }
+        .badge.assigned { background: #bee3f8; color: #2c5282; }
+        .badge.leave, .badge.onleave { background: #fed7d7; color: #742a2a; }
+        .badge.urgent { background: #fed7d7; color: #742a2a; animation: pulse 2s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
+        .input-area { padding: 20px; border-top: 2px solid #f0f0f0; background: white; }
+        .input-wrapper { display: flex; gap: 12px; }
+        .input-wrapper input { flex: 1; padding: 12px 16px; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 14px; transition: border-color 0.2s; }
+        .input-wrapper input:focus { outline: none; border-color: #667eea; }
+        .input-wrapper button { padding: 12px 24px; background: #667eea; color: white; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; transition: background 0.2s; }
+        .input-wrapper button:hover { background: #5568d3; }
+        .input-wrapper button:disabled { background: #cbd5e0; cursor: not-allowed; }
+        .quick-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+        .quick-action { padding: 6px 12px; background: #f7fafc; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 12px; cursor: pointer; transition: all 0.2s; }
+        .quick-action:hover { background: #edf2f7; border-color: #667eea; color: #667eea; }
+        .loading-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(102, 126, 234, 0.95); display: flex; align-items: center; justify-content: center; z-index: 1000; flex-direction: column; color: white; }
+        .loading-spinner { width: 50px; height: 50px; border: 4px solid rgba(255,255,255,0.3); border-top-color: white; border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 20px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @media (max-width: 768px) { .main-grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // ==================== CONFIGURATION ====================
+        // Change this to your backend URL when deployed
+        const API_URL = 'http://localhost:3001/api';
+        
+        // Fallback data (used if backend is unavailable)
+        const FALLBACK_DATA = {
+            pilots: [
+                { id: 'P001', name: 'Arjun', skills: ['Mapping', 'Survey'], certifications: ['DGCA', 'Night Ops'], location: 'Bangalore', status: 'Available', currentAssignment: null, availableFrom: '2026-02-05' },
+                { id: 'P002', name: 'Neha', skills: ['Inspection'], certifications: ['DGCA'], location: 'Mumbai', status: 'Assigned', currentAssignment: 'PRJ002', availableFrom: '2026-02-12' },
+                { id: 'P003', name: 'Rohit', skills: ['Inspection', 'Mapping'], certifications: ['DGCA'], location: 'Mumbai', status: 'Available', currentAssignment: null, availableFrom: '2026-02-05' },
+                { id: 'P004', name: 'Sneha', skills: ['Survey', 'Thermal'], certifications: ['DGCA', 'Night Ops'], location: 'Bangalore', status: 'On Leave', currentAssignment: null, availableFrom: '2026-02-15' }
+            ],
+            drones: [
+                { id: 'D001', model: 'DJI M300', capabilities: ['LiDAR', 'RGB'], status: 'Available', location: 'Bangalore', currentAssignment: null, maintenanceDue: '2026-03-01' },
+                { id: 'D002', model: 'DJI Mavic 3', capabilities: ['RGB'], status: 'Maintenance', location: 'Mumbai', currentAssignment: null, maintenanceDue: '2026-02-01' },
+                { id: 'D003', model: 'DJI Mavic 3T', capabilities: ['Thermal'], status: 'Available', location: 'Mumbai', currentAssignment: null, maintenanceDue: '2026-04-01' },
+                { id: 'D004', model: 'Autel Evo II', capabilities: ['Thermal', 'RGB'], status: 'Available', location: 'Bangalore', currentAssignment: null, maintenanceDue: '2026-03-15' }
+            ],
+            missions: [
+                { id: 'PRJ001', client: 'Client A', location: 'Bangalore', requiredSkills: ['Mapping'], requiredCerts: ['DGCA'], startDate: '2026-02-06', endDate: '2026-02-08', priority: 'High', assignedPilot: null, assignedDrone: null },
+                { id: 'PRJ002', client: 'Client B', location: 'Mumbai', requiredSkills: ['Inspection'], requiredCerts: ['DGCA', 'Night Ops'], startDate: '2026-02-07', endDate: '2026-02-09', priority: 'Urgent', assignedPilot: 'P002', assignedDrone: null },
+                { id: 'PRJ003', client: 'Client C', location: 'Bangalore', requiredSkills: ['Thermal'], requiredCerts: ['DGCA'], startDate: '2026-02-10', endDate: '2026-02-12', priority: 'Standard', assignedPilot: null, assignedDrone: null }
+            ]
+        };
+
+        // ==================== API FUNCTIONS ====================
+        async function loadDataFromBackend() {
+            try {
+                const response = await fetch(`${API_URL}/all`);
+                if (!response.ok) throw new Error('Failed to fetch');
+                const result = await response.json();
+                return result.data;
+            } catch (error) {
+                console.warn('Backend unavailable, using fallback data:', error);
+                return FALLBACK_DATA;
+            }
+        }
+
+        async function syncToBackend(operation) {
+            try {
+                switch (operation.type) {
+                    case 'assign_pilot':
+                        // Update pilot assignment
+                        await fetch(`${API_URL}/pilots/${operation.pilotId}/assignment`, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ currentAssignment: operation.missionId })
+                        });
+                        
+                        // Update mission assignment
+                        await fetch(`${API_URL}/missions/${operation.missionId}/assignment`, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ assignedPilot: operation.pilotId })
+                        });
+                        break;
+
+                    case 'update_pilot_status':
+                        await fetch(`${API_URL}/pilots/${operation.pilotId}/status`, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ status: operation.status })
+                        });
+                        break;
+                }
+                return true;
+            } catch (error) {
+                console.error('Sync failed:', error);
+                return false;
+            }
+        }
+
+        // Copy the entire DroneCoordinatorAI class from the original index.html
+        // (keeping it unchanged since logic is the same)
+        class DroneCoordinatorAI {
+            constructor(data) {
+                this.data = data;
+            }
+
+            detectConflicts(pilotId, missionId) {
+                const conflicts = [];
+                const pilot = this.data.pilots.find(p => p.id === pilotId);
+                const mission = this.data.missions.find(m => m.id === missionId);
+                if (!pilot || !mission) return conflicts;
+                const overlappingMissions = this.data.missions.filter(m => {
+                    if (m.id === missionId || m.assignedPilot !== pilotId) return false;
+                    return this.datesOverlap(m.startDate, m.endDate, mission.startDate, mission.endDate);
+                });
+                if (overlappingMissions.length > 0) {
+                    conflicts.push({ type: 'double_booking', severity: 'critical', message: `Pilot ${pilot.name} is already assigned to ${overlappingMissions.map(m => m.id).join(', ')} during this period` });
+                }
+                const missingSkills = mission.requiredSkills.filter(skill => !pilot.skills.includes(skill));
+                if (missingSkills.length > 0) {
+                    conflicts.push({ type: 'skill_mismatch', severity: 'critical', message: `Pilot ${pilot.name} lacks required skills: ${missingSkills.join(', ')}` });
+                }
+                const missingCerts = mission.requiredCerts.filter(cert => !pilot.certifications.includes(cert));
+                if (missingCerts.length > 0) {
+                    conflicts.push({ type: 'cert_mismatch', severity: 'critical', message: `Pilot ${pilot.name} lacks required certifications: ${missingCerts.join(', ')}` });
+                }
+                if (pilot.location !== mission.location) {
+                    conflicts.push({ type: 'location_mismatch', severity: 'warning', message: `Pilot ${pilot.name} is in ${pilot.location}, mission is in ${mission.location}` });
+                }
+                if (pilot.status === 'On Leave') {
+                    conflicts.push({ type: 'unavailable', severity: 'critical', message: `Pilot ${pilot.name} is currently on leave until ${pilot.availableFrom}` });
+                }
+                return conflicts;
+            }
+
+            datesOverlap(start1, end1, start2, end2) {
+                return new Date(start1) <= new Date(end2) && new Date(start2) <= new Date(end1);
+            }
+
+            findMatchingPilots(missionId) {
+                const mission = this.data.missions.find(m => m.id === missionId);
+                if (!mission) return [];
+                return this.data.pilots.filter(pilot => {
+                    const hasSkills = mission.requiredSkills.every(skill => pilot.skills.includes(skill));
+                    const hasCerts = mission.requiredCerts.every(cert => pilot.certifications.includes(cert));
+                    const isAvailable = pilot.status === 'Available';
+                    const noConflicts = this.detectConflicts(pilot.id, missionId).filter(c => c.severity === 'critical').length === 0;
+                    return hasSkills && hasCerts && isAvailable && noConflicts;
+                }).map(pilot => ({ ...pilot, matchScore: this.calculateMatchScore(pilot, mission) })).sort((a, b) => b.matchScore - a.matchScore);
+            }
+
+            calculateMatchScore(pilot, mission) {
+                let score = 100;
+                if (pilot.location === mission.location) score += 20;
+                const extraSkills = pilot.skills.filter(s => !mission.requiredSkills.includes(s));
+                score += extraSkills.length * 5;
+                if (mission.priority === 'Urgent') score += 15;
+                return score;
+            }
+
+            processQuery(query) {
+                const lowerQuery = query.toLowerCase();
+                if (lowerQuery.includes('available') && lowerQuery.includes('pilot')) return this.handleAvailablePilotsQuery(query);
+                if (lowerQuery.includes('pilot') && (lowerQuery.includes('status') || lowerQuery.includes('who'))) return this.handlePilotStatusQuery(query);
+                if (lowerQuery.includes('assign')) return this.handleAssignmentQuery(query);
+                if (lowerQuery.includes('drone') && lowerQuery.includes('available')) return this.handleAvailableDronesQuery(query);
+                if (lowerQuery.includes('conflict') || lowerQuery.includes('issue')) return this.handleConflictQuery();
+                if (lowerQuery.includes('urgent')) return this.handleUrgentMissions();
+                return this.showHelp();
+            }
+
+            handleAvailablePilotsQuery(query) {
+                const lowerQuery = query.toLowerCase();
+                let availablePilots = this.data.pilots.filter(p => p.status === 'Available');
+                const skills = ['mapping', 'survey', 'inspection', 'thermal'];
+                const mentionedSkill = skills.find(s => lowerQuery.includes(s));
+                if (mentionedSkill) {
+                    const skillCapitalized = mentionedSkill.charAt(0).toUpperCase() + mentionedSkill.slice(1);
+                    availablePilots = availablePilots.filter(p => p.skills.includes(skillCapitalized));
+                }
+                const locations = ['bangalore', 'mumbai'];
+                const mentionedLocation = locations.find(l => lowerQuery.includes(l));
+                if (mentionedLocation) {
+                    const locationCapitalized = mentionedLocation.charAt(0).toUpperCase() + mentionedLocation.slice(1);
+                    availablePilots = availablePilots.filter(p => p.location === locationCapitalized);
+                }
+                return { type: 'pilot_list', data: availablePilots, filter: mentionedSkill || mentionedLocation ? `${mentionedSkill || ''} ${mentionedLocation || ''}`.trim() : 'all' };
+            }
+
+            handlePilotStatusQuery() { return { type: 'pilot_status', data: this.data.pilots }; }
+
+            handleAssignmentQuery(query) {
+                const pilotMatch = query.match(/P\d{3}/i);
+                const missionMatch = query.match(/PRJ\d{3}/i);
+                if (!pilotMatch && !missionMatch) return { type: 'error', message: 'Please specify a pilot (e.g., P001) and/or mission (e.g., PRJ001)' };
+                if (missionMatch && !pilotMatch) {
+                    const matches = this.findMatchingPilots(missionMatch[0].toUpperCase());
+                    return { type: 'pilot_suggestions', mission: missionMatch[0].toUpperCase(), data: matches };
+                }
+                if (pilotMatch && missionMatch) {
+                    return this.assignPilotToMission(pilotMatch[0].toUpperCase(), missionMatch[0].toUpperCase());
+                }
+                return { type: 'error', message: 'Could not parse assignment request' };
+            }
+
+            assignPilotToMission(pilotId, missionId) {
+                const conflicts = this.detectConflicts(pilotId, missionId);
+                const criticalConflicts = conflicts.filter(c => c.severity === 'critical');
+                if (criticalConflicts.length > 0) {
+                    return { type: 'assignment_blocked', pilotId, missionId, conflicts };
+                }
+                return { type: 'assignment_success', pilotId, missionId, warnings: conflicts.filter(c => c.severity === 'warning') };
+            }
+
+            handleAvailableDronesQuery(query) {
+                const lowerQuery = query.toLowerCase();
+                let availableDrones = this.data.drones.filter(d => d.status === 'Available');
+                const locations = ['bangalore', 'mumbai'];
+                const mentionedLocation = locations.find(l => lowerQuery.includes(l));
+                if (mentionedLocation) {
+                    const locationCapitalized = mentionedLocation.charAt(0).toUpperCase() + mentionedLocation.slice(1);
+                    availableDrones = availableDrones.filter(d => d.location === locationCapitalized);
+                }
+                return { type: 'drone_list', data: availableDrones, filter: mentionedLocation || 'all' };
+            }
+
+            handleConflictQuery() {
+                const allConflicts = [];
+                this.data.missions.forEach(mission => {
+                    if (mission.assignedPilot) {
+                        const pilotConflicts = this.detectConflicts(mission.assignedPilot, mission.id);
+                        if (pilotConflicts.length > 0) allConflicts.push({ mission: mission.id, conflicts: pilotConflicts });
+                    }
+                });
+                return { type: 'conflicts', data: allConflicts };
+            }
+
+            handleUrgentMissions() {
+                const urgentMissions = this.data.missions.filter(m => m.priority === 'Urgent' || m.priority === 'High');
+                const recommendations = urgentMissions.map(mission => ({
+                    mission, matchingPilots: this.findMatchingPilots(mission.id).slice(0, 3), assigned: mission.assignedPilot !== null
+                }));
+                return { type: 'urgent_missions', data: recommendations };
+            }
+
+            showHelp() {
+                return {
+                    type: 'help',
+                    commands: ['Available pilots for Mapping', 'Show pilot status', 'Assign P001 to PRJ001', 'Available drones in Bangalore', 'Check for conflicts', 'Show urgent missions']
+                };
+            }
+        }
+
+        // Main App Component with Backend Integration
+        function DroneCoordinatorApp() {
+            const [data, setData] = useState(null);
+            const [messages, setMessages] = useState([]);
+            const [input, setInput] = useState('');
+            const [isProcessing, setIsProcessing] = useState(false);
+            const [syncStatus, setSyncStatus] = useState('loading'); // 'connected', 'disconnected', 'loading'
+            const messagesEndRef = useRef(null);
+
+            useEffect(() => {
+                async function init() {
+                    setSyncStatus('loading');
+                    const initialData = await loadDataFromBackend();
+                    setData(initialData);
+                    
+                    // Check if backend is available
+                    try {
+                        const response = await fetch(`${API_URL}/health`);
+                        setSyncStatus(response.ok ? 'connected' : 'disconnected');
+                    } catch {
+                        setSyncStatus('disconnected');
+                    }
+
+                    setMessages([{
+                        type: 'ai',
+                        content: {
+                            type: 'welcome',
+                            text: syncStatus === 'connected' 
+                                ? 'Hello! I\'m connected to Google Sheets. All changes will sync automatically. Try: "Show available pilots" or "Assign P001 to PRJ001"'
+                                : 'Hello! I\'m running in offline mode (backend not available). Try: "Show available pilots" or "Assign P001 to PRJ001"'
+                        }
+                    }]);
+                }
+                init();
+            }, []);
+
+            useEffect(() => {
+                messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+            }, [messages]);
+
+            const handleSend = async () => {
+                if (!input.trim() || !data) return;
+                setIsProcessing(true);
+                const userMessage = { type: 'user', content: input };
+                setMessages(prev => [...prev, userMessage]);
+
+                const ai = new DroneCoordinatorAI(data);
+
+                setTimeout(async () => {
+                    const response = ai.processQuery(input);
+                    
+                    // Handle successful assignment - sync to backend
+                    if (response.type === 'assignment_success') {
+                        const pilotId = response.pilotId;
+                        const missionId = response.missionId;
+                        
+                        // Update local state
+                        const newData = { ...data };
+                        const mission = newData.missions.find(m => m.id === missionId);
+                        const pilot = newData.pilots.find(p => p.id === pilotId);
+                        
+                        if (mission && pilot) {
+                            mission.assignedPilot = pilotId;
+                            pilot.status = 'Assigned';
+                            pilot.currentAssignment = missionId;
+                            setData(newData);
+
+                            // Sync to backend
+                            const synced = await syncToBackend({
+                                type: 'assign_pilot',
+                                pilotId,
+                                missionId
+                            });
+
+                            if (synced && syncStatus === 'connected') {
+                                response.synced = true;
+                            }
+                        }
+                    }
+
+                    const aiMessage = { type: 'ai', content: response };
+                    setMessages(prev => [...prev, aiMessage]);
+                    setIsProcessing(false);
+                    setInput('');
+                }, 500);
+            };
+
+            if (!data) {
+                return (
+                    <div className="loading-overlay">
+                        <div className="loading-spinner"></div>
+                        <h2>Loading data from Google Sheets...</h2>
+                    </div>
+                );
+            }
+
+            const stats = {
+                totalPilots: data.pilots.length,
+                availablePilots: data.pilots.filter(p => p.status === 'Available').length,
+                activeMissions: data.missions.filter(m => m.assignedPilot).length,
+                availableDrones: data.drones.filter(d => d.status === 'Available').length,
+                urgentMissions: data.missions.filter(m => m.priority === 'Urgent').length
+            };
+
+            return (
+                <div className="container">
+                    <div className="header">
+                        <h1>
+                            🚁 Skylark Drones - Operations Coordinator AI
+                            <span className={`sync-status ${syncStatus}`}>
+                                {syncStatus === 'connected' && '✓ Google Sheets Connected'}
+                                {syncStatus === 'disconnected' && '✗ Offline Mode'}
+                                {syncStatus === 'loading' && '⟳ Connecting...'}
+                            </span>
+                        </h1>
+                        <p>Intelligent drone fleet and pilot management with real-time Google Sheets sync</p>
+                    </div>
+
+                    <div className="main-grid">
+                        <div className="stats-panel">
+                            <h2>📊 Dashboard</h2>
+                            <div className="stat-card"><h3>Total Pilots</h3><div className="value">{stats.totalPilots}</div></div>
+                            <div className="stat-card"><h3>Available Pilots</h3><div className="value">{stats.availablePilots}</div></div>
+                            <div className="stat-card"><h3>Active Missions</h3><div className="value">{stats.activeMissions}</div></div>
+                            <div className="stat-card"><h3>Available Drones</h3><div className="value">{stats.availableDrones}</div></div>
+                            {stats.urgentMissions > 0 && (
+                                <div className="stat-card" style={{borderColor: '#f56565'}}>
+                                    <h3>🚨 Urgent Missions</h3>
+                                    <div className="value" style={{color: '#f56565'}}>{stats.urgentMissions}</div>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="chat-container">
+                            <div className="chat-header">
+                                <h2>💬 AI Assistant</h2>
+                                <p>Ask me anything about pilots, drones, or missions</p>
+                            </div>
+
+                            <div className="messages">
+                                {messages.map((msg, idx) => <MessageComponent key={idx} message={msg} />)}
+                                {isProcessing && (
+                                    <div className="message ai">
+                                        <div className="message-avatar">AI</div>
+                                        <div className="message-content"><p>Processing...</p></div>
+                                    </div>
+                                )}
+                                <div ref={messagesEndRef} />
+                            </div>
+
+                            <div className="input-area">
+                                <div className="input-wrapper">
+                                    <input
+                                        type="text"
+                                        value={input}
+                                        onChange={(e) => setInput(e.target.value)}
+                                        onKeyPress={(e) => e.key === 'Enter' && handleSend()}
+                                        placeholder="Ask me anything... (e.g., 'Show available pilots for Mapping')"
+                                        disabled={isProcessing}
+                                    />
+                                    <button onClick={handleSend} disabled={isProcessing || !input.trim()}>Send</button>
+                                </div>
+                                <div className="quick-actions">
+                                    <div className="quick-action" onClick={() => { setInput('Show available pilots'); setTimeout(handleSend, 100); }}>Available Pilots</div>
+                                    <div className="quick-action" onClick={() => { setInput('Show urgent missions'); setTimeout(handleSend, 100); }}>Urgent Missions</div>
+                                    <div className="quick-action" onClick={() => { setInput('Check for conflicts'); setTimeout(handleSend, 100); }}>Check Conflicts</div>
+                                    <div className="quick-action" onClick={() => { setInput('Available drones'); setTimeout(handleSend, 100); }}>Available Drones</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // MessageComponent (copy from original index.html - keeping unchanged)
+        // [Full MessageComponent implementation here - same as original]
+        function MessageComponent({ message }) {
+            if (message.type === 'user') {
+                return (<div className="message user"><div className="message-avatar">U</div><div className="message-content"><p>{message.content}</p></div></div>);
+            }
+            const { content } = message;
+            return (
+                <div className="message ai">
+                    <div className="message-avatar">AI</div>
+                    <div className="message-content">
+                        {content.type === 'welcome' && <p>{content.text}</p>}
+                        {content.type === 'pilot_list' && (
+                            <>
+                                <p><strong>Available Pilots {content.filter !== 'all' ? `(${content.filter})` : ''}:</strong></p>
+                                {content.data.length === 0 ? <p>No pilots found matching your criteria.</p> : (
+                                    <table className="data-table">
+                                        <thead><tr><th>ID</th><th>Name</th><th>Skills</th><th>Location</th><th>Certs</th></tr></thead>
+                                        <tbody>{content.data.map(pilot => (
+                                            <tr key={pilot.id}><td>{pilot.id}</td><td>{pilot.name}</td><td>{pilot.skills.join(', ')}</td><td>{pilot.location}</td><td>{pilot.certifications.join(', ')}</td></tr>
+                                        ))}</tbody>
+                                    </table>
+                                )}
+                            </>
+                        )}
+                        {content.type === 'pilot_status' && (
+                            <>
+                                <p><strong>All Pilots Status:</strong></p>
+                                <table className="data-table">
+                                    <thead><tr><th>ID</th><th>Name</th><th>Status</th><th>Location</th><th>Assignment</th></tr></thead>
+                                    <tbody>{content.data.map(pilot => (
+                                        <tr key={pilot.id}>
+                                            <td>{pilot.id}</td><td>{pilot.name}</td>
+                                            <td><span className={`badge ${pilot.status.toLowerCase().replace(' ', '')}`}>{pilot.status}</span></td>
+                                            <td>{pilot.location}</td><td>{pilot.currentAssignment || '—'}</td>
+                                        </tr>
+                                    ))}</tbody>
+                                </table>
+                            </>
+                        )}
+                        {content.type === 'drone_list' && (
+                            <>
+                                <p><strong>Available Drones {content.filter !== 'all' ? `in ${content.filter}` : ''}:</strong></p>
+                                {content.data.length === 0 ? <p>No drones available matching your criteria.</p> : (
+                                    <table className="data-table">
+                                        <thead><tr><th>ID</th><th>Model</th><th>Capabilities</th><th>Location</th><th>Maintenance Due</th></tr></thead>
+                                        <tbody>{content.data.map(drone => (
+                                            <tr key={drone.id}><td>{drone.id}</td><td>{drone.model}</td><td>{drone.capabilities.join(', ')}</td><td>{drone.location}</td><td>{drone.maintenanceDue}</td></tr>
+                                        ))}</tbody>
+                                    </table>
+                                )}
+                            </>
+                        )}
+                        {content.type === 'assignment_success' && (
+                            <>
+                                <p>✅ <strong>Assignment Successful!</strong> {content.synced && '(Synced to Google Sheets)'}</p>
+                                <p>Pilot {content.pilotId} has been assigned to mission {content.missionId}.</p>
+                                {content.warnings.length > 0 && (
+                                    <>
+                                        <p><strong>Warnings:</strong></p>
+                                        {content.warnings.map((w, i) => <div key={i} className="conflict-alert warning">{w.message}</div>)}
+                                    </>
+                                )}
+                            </>
+                        )}
+                        {content.type === 'assignment_blocked' && (
+                            <>
+                                <p>❌ <strong>Assignment Blocked</strong></p>
+                                <p>Cannot assign pilot {content.pilotId} to mission {content.missionId} due to conflicts:</p>
+                                {content.conflicts.map((c, i) => <div key={i} className={`conflict-alert ${c.severity === 'critical' ? '' : 'warning'}`}><strong>{c.type.replace('_', ' ').toUpperCase()}:</strong> {c.message}</div>)}
+                            </>
+                        )}
+                        {content.type === 'pilot_suggestions' && (
+                            <>
+                                <p><strong>Best Matching Pilots for {content.mission}:</strong></p>
+                                {content.data.length === 0 ? <p>⚠️ No pilots available that meet all requirements.</p> : (
+                                    <>
+                                        <table className="data-table">
+                                            <thead><tr><th>Rank</th><th>ID</th><th>Name</th><th>Skills</th><th>Location</th><th>Score</th></tr></thead>
+                                            <tbody>{content.data.map((pilot, idx) => (
+                                                <tr key={pilot.id}><td>{idx + 1}</td><td>{pilot.id}</td><td>{pilot.name}</td><td>{pilot.skills.join(', ')}</td><td>{pilot.location}</td><td>{pilot.matchScore}</td></tr>
+                                            ))}</tbody>
+                                        </table>
+                                        <p style={{marginTop: '12px', fontSize: '13px', color: '#666'}}>💡 To assign, say "Assign {content.data[0]?.id} to {content.mission}"</p>
+                                    </>
+                                )}
+                            </>
+                        )}
+                        {content.type === 'conflicts' && (
+                            <>
+                                <p><strong>Conflict Report:</strong></p>
+                                {content.data.length === 0 ? <p>✅ No conflicts detected!</p> : (
+                                    <>{content.data.map((item, i) => (
+                                        <div key={i} style={{marginBottom: '16px'}}>
+                                            <p><strong>Mission {item.mission}:</strong></p>
+                                            {item.conflicts.map((c, j) => <div key={j} className={`conflict-alert ${c.severity === 'critical' ? '' : 'warning'}`}>{c.message}</div>)}
+                                        </div>
+                                    ))}</>
+                                )}
+                            </>
+                        )}
+                        {content.type === 'urgent_missions' && (
+                            <>
+                                <p><strong>🚨 Urgent & High Priority Missions:</strong></p>
+                                {content.data.map((item, i) => (
+                                    <div key={i} style={{marginBottom: '20px', padding: '12px', background: '#fff5f5', borderRadius: '8px', border: '1px solid #feb2b2'}}>
+                                        <p><strong>{item.mission.id}</strong> - {item.mission.client} <span className="badge urgent">{item.mission.priority}</span></p>
+                                        <p style={{fontSize: '13px', margin: '8px 0'}}>📍 {item.mission.location} | 📅 {item.mission.startDate} to {item.mission.endDate} | 🎯 {item.mission.requiredSkills.join(', ')}</p>
+                                        {item.assigned ? (
+                                            <p style={{color: '#22543d'}}>✅ Assigned to pilot {item.mission.assignedPilot}</p>
+                                        ) : (
+                                            <>
+                                                <p style={{color: '#742a2a', fontWeight: 'bold'}}>⚠️ NOT ASSIGNED - Needs immediate attention!</p>
+                                                {item.matchingPilots.length > 0 ? (
+                                                    <>
+                                                        <p style={{marginTop: '8px', fontSize: '13px'}}>Recommended pilots:</p>
+                                                        <ul style={{marginLeft: '20px', fontSize: '13px'}}>
+                                                            {item.matchingPilots.map(p => <li key={p.id}>{p.id} - {p.name} (Score: {p.matchScore})</li>)}
+                                                        </ul>
+                                                    </>
+                                                ) : <p style={{color: '#c53030', fontSize: '13px'}}>⚠️ No suitable pilots available!</p>}
+                                            </>
+                                        )}
+                                    </div>
+                                ))}
+                            </>
+                        )}
+                        {content.type === 'help' && (
+                            <>
+                                <p><strong>Here are some things you can ask me:</strong></p>
+                                <ul style={{marginLeft: '20px', marginTop: '12px'}}>
+                                    {content.commands.map((cmd, i) => <li key={i} style={{marginBottom: '8px'}}>"{cmd}"</li>)}
+                                </ul>
+                            </>
+                        )}
+                        {content.type === 'error' && <p style={{color: '#c53030'}}>❌ {content.message}</p>}
+                    </div>
+                </div>
+            );
+        }
+
+        ReactDOM.render(<DroneCoordinatorApp />, document.getElementById('root'));
+    </script>
+</body>
+</html>
